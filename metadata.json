@@ -1,0 +1,6 @@
+{
+  "name": "Get Coins Recharge Panel",
+  "description": "Interactive coin recharge bottom-sheet panel replicating the complete package selection, custom keypad, order summary, and animated verification flow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
