@@ -313,6 +313,7 @@ export default function App() {
     setScreen('main');
 
     if (pending) {
+      handleClearUsername();
       setDeductionEvent({
         key: Date.now(),
         from: pending.from,
@@ -348,14 +349,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F4F5] flex items-center justify-center sm:p-4 overflow-hidden">
-      {/* Standalone exchange panel: full-screen on mobile, crisp centered panel on desktop */}
-      <main className="relative w-full h-[100dvh] sm:w-[402px] sm:h-[min(740px,94vh)] sm:rounded-[18px] overflow-hidden bg-white sm:shadow-[0_18px_50px_rgba(0,0,0,0.12)] sm:ring-1 sm:ring-black/[0.06] flex flex-col">
-        {/* Top "Exchanged & Sent" pill toast */}
+    <div className="min-h-screen w-full studio-backdrop flex items-center justify-center sm:p-6 overflow-hidden">
+      {/* Standalone exchange panel: full-screen on mobile, elevated studio shell on desktop */}
+      <main className="relative w-full h-[100dvh] sm:w-[412px] sm:h-[min(780px,92vh)] sm:rounded-[26px] overflow-hidden bg-[#F7F8FA] sm:shadow-[0_24px_64px_-16px_rgba(19,21,28,0.18),0_4px_16px_-4px_rgba(19,21,28,0.06)] sm:ring-1 sm:ring-black/[0.06] flex flex-col">
+        {/* Top "Sent" pill toast */}
         {sentToastKey > 0 && (
           <div
             key={sentToastKey}
-            className="pointer-events-none absolute top-[14px] left-1/2 z-50 bg-[#2C2D31]/95 text-white text-[14px] font-semibold px-6 py-2 rounded-full shadow-lg animate-toast-paid whitespace-nowrap"
+            className="pointer-events-none absolute top-[14px] left-1/2 z-50 bg-[#1C1E26]/95 backdrop-blur-md text-white text-[13.5px] font-semibold px-6 py-2 rounded-full shadow-lg border border-white/10 animate-toast-paid whitespace-nowrap"
           >
             Sent
           </div>
@@ -363,7 +364,7 @@ export default function App() {
 
         <section
           aria-label="Coin exchange panel"
-          className="relative flex-1 bg-white overflow-hidden flex flex-col"
+          className="relative flex-1 bg-[#F7F8FA] overflow-hidden flex flex-col"
         >
           {screen === 'main' && (
             <GetCoinsSheet

@@ -53,8 +53,6 @@ function DigitDrum({
     repeated.push(...DIGIT_STRIP);
   }
 
-  // Starting offset sits at the high cycle showing the real old digit;
-  // target offset sits at cycle 0 showing the exact new digit (rolls downward smoothly).
   const startPos = animateRoll ? (totalCycles - 1) * 10 + fromDigit : toDigit;
   const endPos = toDigit;
 
@@ -86,7 +84,7 @@ function DigitDrum({
     };
   }, [rollKey, animateRoll, startPos, endPos]);
 
-  const cellHeightEm = 1.18;
+  const cellHeightEm = 1.22;
 
   return (
     <span
@@ -122,8 +120,8 @@ function DigitDrum({
 }
 
 /**
- * Exact "Total balance / $ 154,687,094.00" layout matching the attached image,
- * with mechanical water/electricity meter rolling digits on every deduction.
+ * Refined matte-obsidian balance card with compact, balanced typography
+ * and mechanical water/electricity meter rolling digits on every deduction.
  */
 export function UsdBalanceBar({
   usdBalance,
@@ -154,7 +152,6 @@ export function UsdBalanceBar({
     return () => window.clearTimeout(doneTimer);
   }, [deduction]);
 
-  // Right-align both strings so each digit wheel lines up with its true place value
   const maxLen = Math.max(formattedNow.length, formattedFrom.length);
   const paddedNow = formattedNow.padStart(maxLen, '0');
   const paddedFrom = formattedFrom.padStart(maxLen, '0');
@@ -164,29 +161,30 @@ export function UsdBalanceBar({
 
   const chars = formattedNow.split('');
   const padOffset = maxLen - chars.length;
+  const decimalIdx = formattedNow.indexOf('.');
 
-  // Dynamic sizing so "$ 154,687,094.00" sits boldly on a single crisp line like the screenshot
-  const fontSizePx = chars.length >= 13 ? 31 : chars.length >= 11 ? 35 : 40;
+  // Compact, refined sizing matching the clean light centered reference without feeling oversized
+  const fontSizePx = chars.length >= 13 ? 21 : chars.length >= 11 ? 23 : 25;
 
   return (
-    <div className="relative bg-white border-b border-[#F1F1F2]">
+    <div className="bg-white border-b border-[#ECEEF2]">
       <button
         type="button"
         onClick={onClick}
-        className={`relative w-full py-4 px-4 flex flex-col items-center justify-center bg-white transition-colors active:bg-[#FAFAFB] ${
+        className={`w-full px-4 py-3 flex flex-col items-center justify-center bg-white transition-colors hover:bg-[#FCFCFD] active:bg-[#F6F7F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FE2C55] ${
           flash ? 'animate-fade-in' : ''
         }`}
         aria-label={`Total balance: $${formattedNow}`}
       >
-        <span className="text-[13.5px] font-medium text-[#161823] leading-[18px] tracking-[-0.01em] mb-1">
+        <span className="text-[12px] font-medium text-[#6E7280] leading-[16px] tracking-[-0.005em] mb-0.5">
           Total balance
         </span>
 
         <div
-          className="relative flex items-center justify-center font-bold text-[#161823] tracking-[-0.015em] select-none"
+          className="relative flex items-center justify-center font-display font-bold text-[#161823] tracking-[-0.02em] select-none"
           style={{
             fontSize: fontSizePx,
-            lineHeight: '1.18em',
+            lineHeight: '1.2em',
             WebkitMaskImage: isRolling
               ? 'linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%)'
               : undefined,
@@ -195,21 +193,29 @@ export function UsdBalanceBar({
               : undefined,
           }}
         >
-          <span className="mr-[0.22em] font-semibold" aria-hidden="true">
+          <span
+            className="mr-[0.18em] font-semibold text-[#555A66]"
+            style={{ fontSize: '0.86em' }}
+            aria-hidden="true"
+          >
             $
           </span>
 
           <span className="inline-flex items-center tabular-nums" aria-hidden="true">
             {chars.map((ch, idx) => {
+              const isDecimalPart = decimalIdx !== -1 && idx >= decimalIdx;
+
               if (ch === ',' || ch === '.') {
                 return (
                   <span
                     key={`sep-${idx}-${chars.length}`}
-                    className="inline-block text-center"
+                    className={`inline-block text-center ${
+                      isDecimalPart ? 'text-[#6E7280]' : 'text-[#161823]'
+                    }`}
                     style={{
                       width: '0.26em',
-                      height: '1.18em',
-                      lineHeight: '1.18em',
+                      height: '1.2em',
+                      lineHeight: '1.2em',
                     }}
                   >
                     {ch}
@@ -227,7 +233,6 @@ export function UsdBalanceBar({
               const distanceFromFirstChange =
                 firstChangedIdx !== -1 ? paddedIdx - firstChangedIdx : 0;
 
-              // Rightmost meter wheels spin more revolutions for an authentic water/electric meter feel
               const extraTurns = inChangedRegion
                 ? Math.min(3, Math.max(0, Math.floor(distanceFromFirstChange / 2)))
                 : 0;
@@ -239,16 +244,20 @@ export function UsdBalanceBar({
                 : 0;
 
               return (
-                <DigitDrum
+                <span
                   key={`d-${chars.length - idx}-${rollKey}`}
-                  fromDigit={fromDigit}
-                  toDigit={toDigit}
-                  extraTurns={extraTurns}
-                  delayMs={delayMs}
-                  durationMs={durationMs}
-                  animateRoll={inChangedRegion}
-                  rollKey={rollKey}
-                />
+                  className={isDecimalPart ? 'text-[#6E7280]' : 'text-[#161823]'}
+                >
+                  <DigitDrum
+                    fromDigit={fromDigit}
+                    toDigit={toDigit}
+                    extraTurns={extraTurns}
+                    delayMs={delayMs}
+                    durationMs={durationMs}
+                    animateRoll={inChangedRegion}
+                    rollKey={rollKey}
+                  />
+                </span>
               );
             })}
           </span>

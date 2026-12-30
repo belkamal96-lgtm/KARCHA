@@ -45,27 +45,28 @@ export function InfoModal({
       onClick={onClose}
     >
       <div
-        className="w-full bg-white rounded-t-[16px] px-5 pt-4 pb-6 shadow-2xl animate-sheet-up"
+        className="w-full bg-white rounded-t-[24px] px-5 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="w-10 h-1 rounded-full bg-[#DCE0E8] mx-auto mb-3.5" aria-hidden="true" />
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             {topic === 'balance' && (
-              <ShieldCheckIcon size={18} color="#00A854" strokeWidth={2} />
+              <ShieldCheckIcon size={18} color="#009F51" strokeWidth={2} />
             )}
-            <h3 className="text-[16px] font-bold text-[#161823]">{title}</h3>
+            <h3 className="font-display text-[16.5px] font-bold text-[#161823]">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-black/5 transition-colors"
+            className="w-[38px] h-[38px] rounded-full flex items-center justify-center hover:bg-black/5 transition-colors"
           >
             <X size={20} className="text-[#161823]" />
           </button>
         </div>
 
-        <p className="text-[13.5px] leading-[20px] text-[#55575E] mb-4">{body}</p>
+        <p className="text-[13.5px] leading-[20px] text-[#5C616E] mb-4">{body}</p>
 
         {(topic === 'help' || topic === 'balance') && (
           <button
@@ -74,7 +75,7 @@ export function InfoModal({
               onResetBalance();
               onClose();
             }}
-            className="w-full h-[44px] mb-2.5 rounded-[6px] bg-[#F8F8F8] hover:bg-[#EFEFF1] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-[46px] mb-2.5 rounded-[12px] bg-[#F4F5F8] hover:bg-[#EAECEF] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             <RotateCcw size={16} />
             <span>Reset Balance to $154,687,094</span>
@@ -88,7 +89,7 @@ export function InfoModal({
               onClearTransactions();
               onClose();
             }}
-            className="w-full h-[44px] mb-2.5 rounded-[6px] bg-[#F8F8F8] hover:bg-[#EFEFF1] text-[#FE2C55] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-[46px] mb-2.5 rounded-[12px] bg-[#FFF4F6] hover:bg-[#FFE9ED] text-[#FE2C55] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             <Trash2 size={16} />
             <span>Clear Transaction History</span>
@@ -101,7 +102,7 @@ export function InfoModal({
               <button
                 type="button"
                 onClick={() => void install()}
-                className="w-full h-[44px] rounded-[6px] bg-[#F8F8F8] hover:bg-[#EFEFF1] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="w-full h-[46px] rounded-[12px] bg-[#F4F5F8] hover:bg-[#EAECEF] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <Download size={16} />
                 <span>Install App on Phone</span>
@@ -111,13 +112,13 @@ export function InfoModal({
                 <button
                   type="button"
                   onClick={() => setShowGuide((v) => !v)}
-                  className="w-full h-[44px] rounded-[6px] bg-[#F8F8F8] hover:bg-[#EFEFF1] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full h-[46px] rounded-[12px] bg-[#F4F5F8] hover:bg-[#EAECEF] text-[#161823] text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Download size={16} />
                   <span>{isIOS ? 'Add to Home Screen' : 'Install as Android App'}</span>
                 </button>
                 {showGuide && (
-                  <p className="mt-2 rounded-[6px] bg-[#F8F8F8] px-3 py-2.5 text-[12.5px] leading-[18px] text-[#55575E]">
+                  <p className="mt-2 rounded-[12px] bg-[#F4F5F8] px-3.5 py-2.5 text-[12.5px] leading-[18px] text-[#5C616E]">
                     {isIOS
                       ? 'Tap the Share button in Safari, then choose Add to Home Screen.'
                       : 'In Chrome on Android, open the browser menu (⋮) and tap Add to Home screen or Install app.'}
@@ -131,7 +132,7 @@ export function InfoModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-[44px] rounded-[6px] bg-[#FE2C55] hover:bg-[#ee264d] text-white text-[14.5px] font-semibold transition-colors"
+          className="w-full h-[46px] rounded-[12px] bg-[#FE2C55] hover:bg-[#e9224a] text-white font-display text-[15px] font-bold transition-colors"
         >
           Got it
         </button>
