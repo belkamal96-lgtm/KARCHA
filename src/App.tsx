@@ -1,22 +1,66 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CustomCoinsSheet } from './components/CustomCoinsSheet';
 import { GetCoinsSheet } from './components/GetCoinsSheet';
 import { TikTokDotsLoader } from './components/Icons';
 import { InfoModal, InfoTopic } from './components/InfoModal';
-import { OrderSummarySheet, PaymentMethodId } from './components/OrderSummarySheet';
+import { OrderSummarySheet } from './components/OrderSummarySheet';
 import { PaymentFlowOverlay, PaymentStage } from './components/PaymentFlowOverlay';
 import { TikTokProfile } from './components/ProfileAvatar';
+import { TransactionDetailsSheet } from './components/TransactionDetailsSheet';
+import { BalanceDeductionEvent } from './components/UsdBalanceBar';
 import {
   CoinPackage,
+  INITIAL_USD_BALANCE,
   PRESET_PACKAGES,
+  TransactionRecord,
   calculateCustomPrice,
 } from './lib/coins';
 
-type SheetScreen = 'main' | 'custom' | 'loading_summary' | 'summary' | 'payment_flow';
+type SheetScreen =
+  | 'main'
+  | 'loading_summary'
+  | 'summary'
+  | 'payment_flow'
+  | 'details';
+
+const STORAGE_KEY_USD = 'tt_usd_balance_v1';
+const STORAGE_KEY_TX = 'tt_usd_transactions_v1';
+
+function loadInitialUsdBalance(): number {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_USD);
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return Math.round(parsed * 100) / 100;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return INITIAL_USD_BALANCE;
+}
+
+function loadInitialTransactions(): TransactionRecord[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_TX);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
 
 export default function App() {
+  const [usdBalance, setUsdBalance] = useState<number>(loadInitialUsdBalance);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>(
+    loadInitialTransactions
+  );
+  const [balanceFlash, setBalanceFlash] = useState(false);
+
   const [screen, setScreen] = useState<SheetScreen>('main');
-  const [prevScreen, setPrevScreen] = useState<'main' | 'custom'>('main');
 
   // TikTok username lookup state
   const [usernameInput, setUsernameInput] = useState('');
@@ -26,22 +70,33 @@ export default function App() {
   const lookupAbortRef = useRef<AbortController | null>(null);
   const lookupTimerRef = useRef<number | null>(null);
 
-  // Coin selection state (defaults to 5,000 matching the opening video frame)
+  // Coin selection state (preset or inline custom on the same page)
   const [selectedPackage, setSelectedPackage] = useState<CoinPackage | null>(
     PRESET_PACKAGES[6]
   );
+  const [isCustomActive, setIsCustomActive] = useState(false);
   const [customRaw, setCustomRaw] = useState('');
   const [orderCoins, setOrderCoins] = useState<number>(5000);
   const [orderPrice, setOrderPrice] = useState<number>(51.75);
 
-  // Payment & transitions
+  // Live inline deduction event for the Total balance meter on page 1
+  const [deductionEvent, setDeductionEvent] =
+    useState<BalanceDeductionEvent | null>(null);
+  const [activeTransaction, setActiveTransaction] =
+    useState<TransactionRecord | null>(null);
+  const pendingDeductionRef = useRef<{
+    from: number;
+    to: number;
+    amount: number;
+  } | null>(null);
+
+  // Processing & transitions
   const [isButtonSpinning, setIsButtonSpinning] = useState(false);
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>(null);
   const [showProcessingModal, setShowProcessingModal] = useState(false);
   const [paymentStage, setPaymentStage] = useState<PaymentStage>('processing');
 
   // Toast & modal
-  const [paidToastKey, setPaidToastKey] = useState(0);
+  const [sentToastKey, setSentToastKey] = useState(0);
   const [infoTopic, setInfoTopic] = useState<InfoTopic | null>(null);
 
   const timersRef = useRef<number[]>([]);
@@ -64,6 +119,22 @@ export default function App() {
       if (lookupTimerRef.current) window.clearTimeout(lookupTimerRef.current);
     };
   }, [clearTimers]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_USD, String(usdBalance));
+    } catch {
+      // ignore storage errors
+    }
+  }, [usdBalance]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+    } catch {
+      // ignore storage errors
+    }
+  }, [transactions]);
 
   const fetchProfile = useCallback(async (raw: string) => {
     const clean = raw.trim().replace(/^@+/, '');
@@ -152,62 +223,111 @@ export default function App() {
     void fetchProfile(usernameInput);
   };
 
-  const beginOrderTransition = (coins: number, price: number, origin: 'main' | 'custom') => {
+  const beginOrderTransition = (coins: number, price: number) => {
+    if (coins < 1 || price > usdBalance) return;
     clearTimers();
     setOrderCoins(coins);
     setOrderPrice(price);
-    setPrevScreen(origin);
-    setSelectedMethod(null);
     setShowProcessingModal(false);
     setIsButtonSpinning(true);
 
-    // 1. Brief white spinner inside Recharge CTA
+    // 1. Brief white spinner inside Exchange CTA
     schedule(() => {
       setIsButtonSpinning(false);
       setScreen('loading_summary');
-    }, 580);
+    }, 520);
 
     // 2. Full white sheet with TikTok dual-dot loader
     schedule(() => {
       setScreen('summary');
-    }, 1500);
+    }, 1350);
   };
 
-  const handleMainRecharge = () => {
-    if (!selectedPackage || isButtonSpinning) return;
-    beginOrderTransition(selectedPackage.coins, selectedPackage.price, 'main');
+  const handleMainExchange = () => {
+    if (isButtonSpinning) return;
+    if (isCustomActive) {
+      const coins = customRaw ? parseInt(customRaw, 10) : 0;
+      if (coins < 1) return;
+      beginOrderTransition(coins, calculateCustomPrice(coins));
+      return;
+    }
+    if (!selectedPackage) return;
+    beginOrderTransition(selectedPackage.coins, selectedPackage.price);
   };
 
-  const handleCustomRecharge = () => {
-    const coins = customRaw ? parseInt(customRaw, 10) : 0;
-    if (coins < 30 || coins > 2500000 || isButtonSpinning) return;
-    beginOrderTransition(coins, calculateCustomPrice(coins), 'custom');
-  };
-
-  const handlePayNow = () => {
-    if (!selectedMethod || showProcessingModal) return;
+  const handleConfirmExchange = () => {
+    if (showProcessingModal || orderPrice > usdBalance) return;
     clearTimers();
+
+    const prevBal = usdBalance;
+    const nextBal = Math.max(0, Math.round((prevBal - orderPrice) * 100) / 100);
     setShowProcessingModal(true);
 
-    // Dark toast overlay with TikTok dots + button spinner
+    // 1. Dark toast overlay with TikTok dots + button spinner
     schedule(() => {
       setShowProcessingModal(false);
       setPaymentStage('processing');
       setScreen('payment_flow');
-    }, 1400);
+    }, 1200);
 
-    // Keep "Processing your payment" visible clearly before closing dots
+    // 2. Closing dots briefly after Processing your payment
     schedule(() => {
       setPaymentStage('closing_dots');
-    }, 4200);
+    }, 3100);
 
-    // Return to Get Coins + "Paid" top pill toast
+    // 3. Open the Exchange "Transaction details" statement page with the recipient's photo!
     schedule(() => {
-      setScreen('main');
+      const now = Date.now();
+      const randTail = String(Math.floor(100000 + Math.random() * 900000));
+      const cleanHandle = usernameInput.trim().replace(/^@+/, '');
+      const tx: TransactionRecord = {
+        id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+        transactionNumber: `100000${String(now).slice(-6)}${randTail}`,
+        username: profile?.username || cleanHandle || 'recipient',
+        nickname: profile?.nickname || profile?.username || cleanHandle || 'Recipient',
+        avatarUrl: profile?.avatarUrl ?? null,
+        coins: orderCoins,
+        usdAmount: orderPrice,
+        balanceBefore: prevBal,
+        balanceAfter: nextBal,
+        timestamp: now,
+        arrivalTimestamp: now + 3000,
+      };
+      setUsdBalance(nextBal);
+      setTransactions((prev) => [tx, ...prev]);
+      setActiveTransaction(tx);
+      pendingDeductionRef.current = {
+        from: prevBal,
+        to: nextBal,
+        amount: orderPrice,
+      };
       setCustomRaw('');
-      setSelectedMethod(null);
-      setPaidToastKey((k) => k + 1);
-    }, 5100);
+      setScreen('details');
+    }, 3800);
+  };
+
+  const handleStatementDone = () => {
+    clearTimers();
+    const pending = pendingDeductionRef.current;
+    pendingDeductionRef.current = null;
+    setScreen('main');
+
+    if (pending) {
+      setDeductionEvent({
+        key: Date.now(),
+        from: pending.from,
+        to: pending.to,
+        amount: pending.amount,
+      });
+      setSentToastKey((k) => k + 1);
+      schedule(() => setDeductionEvent(null), 2500);
+    }
+  };
+
+  const handleOpenHistoryTx = (tx: TransactionRecord) => {
+    pendingDeductionRef.current = null;
+    setActiveTransaction(tx);
+    setScreen('details');
   };
 
   const handleCancelProcessing = () => {
@@ -216,26 +336,41 @@ export default function App() {
     setScreen('main');
   };
 
+  const handleResetBalance = () => {
+    setDeductionEvent(null);
+    setUsdBalance(INITIAL_USD_BALANCE);
+    setBalanceFlash(true);
+    schedule(() => setBalanceFlash(false), 1200);
+  };
+
+  const handleClearTransactions = () => {
+    setTransactions([]);
+  };
+
   return (
     <div className="min-h-screen w-full bg-[#F4F4F5] flex items-center justify-center sm:p-4 overflow-hidden">
-      {/* Standalone recharge panel: full-screen on mobile, crisp centered panel on desktop */}
+      {/* Standalone exchange panel: full-screen on mobile, crisp centered panel on desktop */}
       <main className="relative w-full h-[100dvh] sm:w-[402px] sm:h-[min(740px,94vh)] sm:rounded-[18px] overflow-hidden bg-white sm:shadow-[0_18px_50px_rgba(0,0,0,0.12)] sm:ring-1 sm:ring-black/[0.06] flex flex-col">
-        {/* Top "Paid" pill toast */}
-        {paidToastKey > 0 && (
+        {/* Top "Exchanged & Sent" pill toast */}
+        {sentToastKey > 0 && (
           <div
-            key={paidToastKey}
-            className="pointer-events-none absolute top-[14px] left-1/2 z-50 bg-[#2C2D31]/95 text-white text-[14px] font-semibold px-7 py-2 rounded-full shadow-lg animate-toast-paid whitespace-nowrap"
+            key={sentToastKey}
+            className="pointer-events-none absolute top-[14px] left-1/2 z-50 bg-[#2C2D31]/95 text-white text-[14px] font-semibold px-6 py-2 rounded-full shadow-lg animate-toast-paid whitespace-nowrap"
           >
-            Paid
+            Sent
           </div>
         )}
 
         <section
-          aria-label="Coin recharge panel"
+          aria-label="Coin exchange panel"
           className="relative flex-1 bg-white overflow-hidden flex flex-col"
         >
           {screen === 'main' && (
             <GetCoinsSheet
+              usdBalance={usdBalance}
+              deduction={deductionEvent}
+              balanceFlash={balanceFlash}
+              transactions={transactions}
               usernameInput={usernameInput}
               onChangeUsername={handleUsernameChange}
               onClearUsername={handleClearUsername}
@@ -244,27 +379,17 @@ export default function App() {
               profileLoading={profileLoading}
               profileError={profileError}
               selectedPackage={selectedPackage}
-              onSelectPackage={setSelectedPackage}
-              onOpenCustom={() => {
-                clearTimers();
-                setScreen('custom');
+              isCustomActive={isCustomActive}
+              customRaw={customRaw}
+              onSelectPackage={(pkg) => {
+                setIsCustomActive(false);
+                setSelectedPackage(pkg);
               }}
-              onRecharge={handleMainRecharge}
+              onActivateCustom={() => setIsCustomActive(true)}
+              onChangeCustomRaw={setCustomRaw}
+              onExchange={handleMainExchange}
+              onSelectTransaction={handleOpenHistoryTx}
               onOpenInfo={(topic) => setInfoTopic(topic)}
-              isSubmitting={isButtonSpinning}
-            />
-          )}
-
-          {screen === 'custom' && (
-            <CustomCoinsSheet
-              rawValue={customRaw}
-              onChangeRawValue={setCustomRaw}
-              onBack={() => {
-                clearTimers();
-                setScreen('main');
-              }}
-              onOpenHelp={() => setInfoTopic('help')}
-              onRecharge={handleCustomRecharge}
               isSubmitting={isButtonSpinning}
             />
           )}
@@ -279,20 +404,16 @@ export default function App() {
             <OrderSummarySheet
               coins={orderCoins}
               totalPrice={orderPrice}
+              usdBalance={usdBalance}
               profile={profile}
               fallbackUsername={usernameInput}
-              selectedMethod={selectedMethod}
-              onSelectMethod={setSelectedMethod}
               onBack={() => {
                 clearTimers();
                 setShowProcessingModal(false);
-                setScreen(prevScreen);
+                setScreen('main');
               }}
               onOpenHelp={() => setInfoTopic('help')}
-              onOpenSecure={() => setInfoTopic('secure')}
-              onOpenAddCard={() => setInfoTopic('add_card')}
-              onEditCard={() => setInfoTopic('edit_card')}
-              onPayNow={handlePayNow}
+              onConfirmExchange={handleConfirmExchange}
               showProcessingModal={showProcessingModal}
             />
           )}
@@ -304,10 +425,20 @@ export default function App() {
             />
           )}
 
+          {screen === 'details' && activeTransaction && (
+            <TransactionDetailsSheet
+              transaction={activeTransaction}
+              onDone={handleStatementDone}
+            />
+          )}
+
           {infoTopic && (
             <InfoModal
               topic={infoTopic}
+              hasTransactions={transactions.length > 0}
               onClose={() => setInfoTopic(null)}
+              onResetBalance={handleResetBalance}
+              onClearTransactions={handleClearTransactions}
             />
           )}
         </section>

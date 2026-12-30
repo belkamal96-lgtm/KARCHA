@@ -8,10 +8,14 @@ dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
+const distDir = path.resolve(__dirname, 'dist');
+const hasDistIndex = fs.existsSync(path.join(distDir, 'index.html'));
 const isProduction =
-  process.env.NODE_ENV === 'production' ||
-  process.env.npm_lifecycle_event === 'start' ||
-  Boolean(process.env.K_SERVICE);
+  process.env.NODE_ENV !== 'development' &&
+  hasDistIndex &&
+  (process.env.NODE_ENV === 'production' ||
+    process.env.npm_lifecycle_event === 'start' ||
+    !process.env.NODE_ENV);
 
 const ALLOWED_AVATAR_HOST_SUFFIXES = [
   '.tiktokcdn.com',
@@ -332,13 +336,10 @@ async function startServer() {
   });
 
   if (isProduction) {
-    const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get(/^\/(?!api(?:\/|$)).*/, (_req, res) => {
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+    app.use(express.static(distDir));
+    app.get(/^\/(?!api(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
     app.use('/api', (_req, res) => {
       res.status(404).json({ ok: false, error: 'Not found' });
     });

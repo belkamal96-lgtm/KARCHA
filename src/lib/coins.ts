@@ -4,6 +4,20 @@ export interface CoinPackage {
   label: string;
 }
 
+export interface TransactionRecord {
+  id: string;
+  transactionNumber: string;
+  username: string;
+  nickname: string;
+  avatarUrl: string | null;
+  coins: number;
+  usdAmount: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  timestamp: number;
+  arrivalTimestamp: number;
+}
+
 export const PRESET_PACKAGES: CoinPackage[] = [
   { coins: 30, price: 0.31, label: '0.31' },
   { coins: 100, price: 1.05, label: '1.05' },
@@ -17,7 +31,7 @@ export const PRESET_PACKAGES: CoinPackage[] = [
 export const CUSTOM_MIN_COINS = 30;
 export const CUSTOM_MAX_COINS = 2500000;
 export const CUSTOM_UNIT_RATE = 0.0104;
-export const INITIAL_BALANCE = 6239;
+export const INITIAL_USD_BALANCE = 154687094;
 
 export function calculateCustomPrice(coins: number): number {
   if (!coins || coins <= 0) return 0;
@@ -28,7 +42,7 @@ export function formatCoins(value: number): string {
   return value.toLocaleString('en-US');
 }
 
-/** Matches video custom screen format: "$ 20.8", "$ 208", "$ 2,080", "$ 20,800", "$ 0" */
+/** Matches custom screen preview format: "$ 20.8", "$ 208", "$ 2,080", "$ 20,800", "$ 0" */
 export function formatPriceSpaced(value: number): string {
   if (!value || value <= 0) return '$ 0';
   const rounded = Math.round(value * 100) / 100;
@@ -40,7 +54,7 @@ export function formatPriceSpaced(value: number): string {
   return `$ ${formatted}`;
 }
 
-/** Matches video order summary format: "$20,800", "$51.75" */
+/** Matches summary format: "$20,800", "$51.75" */
 export function formatPriceTight(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   const hasDecimals = Math.abs(rounded % 1) > 0.0001;
@@ -49,4 +63,14 @@ export function formatPriceTight(value: number): string {
     maximumFractionDigits: 2,
   });
   return `$${formatted}`;
+}
+
+/** Formats USD wallet balance cleanly, keeping cents when non-integer */
+export function formatUsdBalance(value: number): string {
+  const safe = Math.max(0, Math.round(value * 100) / 100);
+  const hasCents = Math.abs(safe % 1) > 0.0001;
+  return `$${safe.toLocaleString('en-US', {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
