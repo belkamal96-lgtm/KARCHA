@@ -34,7 +34,6 @@ export function TransactionDetailsSheet({
   const txNumber =
     transaction.transactionNumber ||
     `100000${String(transaction.timestamp).slice(-12)}`;
-  const arrivalTs = transaction.arrivalTimestamp || transaction.timestamp + 2000;
 
   const handleCopy = async () => {
     try {
@@ -157,9 +156,9 @@ export function TransactionDetailsSheet({
           </div>
 
           <div className="py-3.5 flex items-center justify-between gap-3">
-            <span className="text-[#6E7280] shrink-0">Arrival time</span>
-            <span className="text-[#161823] font-medium tabular-nums text-right">
-              {formatFullTimestamp(arrivalTs)}
+            <span className="text-[#6E7280] shrink-0">Estimated time</span>
+            <span className="text-[#161823] font-medium text-right">
+              45 minutes
             </span>
           </div>
 

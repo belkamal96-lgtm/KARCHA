@@ -139,6 +139,10 @@ export function OrderSummarySheet({
               {formatUsdBalance(remaining)}
             </span>
           </div>
+          <div className="pt-2.5 border-t border-[#F1F2F6] flex items-center justify-between">
+            <span className="text-[#6E7280]">Estimated time</span>
+            <span className="font-semibold text-[#161823]">45 minutes</span>
+          </div>
         </div>
 
         {!hasEnoughBalance && (

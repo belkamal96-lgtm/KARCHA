@@ -95,8 +95,7 @@ export default function App() {
   const [showProcessingModal, setShowProcessingModal] = useState(false);
   const [paymentStage, setPaymentStage] = useState<PaymentStage>('processing');
 
-  // Toast & modal
-  const [sentToastKey, setSentToastKey] = useState(0);
+  // Modal
   const [infoTopic, setInfoTopic] = useState<InfoTopic | null>(null);
 
   const timersRef = useRef<number[]>([]);
@@ -320,7 +319,6 @@ export default function App() {
         to: pending.to,
         amount: pending.amount,
       });
-      setSentToastKey((k) => k + 1);
       schedule(() => setDeductionEvent(null), 2500);
     }
   };
@@ -352,16 +350,6 @@ export default function App() {
     <div className="min-h-screen w-full studio-backdrop flex items-center justify-center sm:p-6 overflow-hidden">
       {/* Standalone exchange panel: full-screen on mobile, elevated studio shell on desktop */}
       <main className="relative w-full h-[100dvh] sm:w-[412px] sm:h-[min(780px,92vh)] sm:rounded-[26px] overflow-hidden bg-[#F7F8FA] sm:shadow-[0_24px_64px_-16px_rgba(19,21,28,0.18),0_4px_16px_-4px_rgba(19,21,28,0.06)] sm:ring-1 sm:ring-black/[0.06] flex flex-col">
-        {/* Top "Sent" pill toast */}
-        {sentToastKey > 0 && (
-          <div
-            key={sentToastKey}
-            className="pointer-events-none absolute top-[14px] left-1/2 z-50 bg-[#1C1E26]/95 backdrop-blur-md text-white text-[13.5px] font-semibold px-6 py-2 rounded-full shadow-lg border border-white/10 animate-toast-paid whitespace-nowrap"
-          >
-            Sent
-          </div>
-        )}
-
         <section
           aria-label="Coin exchange panel"
           className="relative flex-1 bg-[#F7F8FA] overflow-hidden flex flex-col"
